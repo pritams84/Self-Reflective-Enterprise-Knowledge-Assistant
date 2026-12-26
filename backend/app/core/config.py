@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     web_search_enabled: bool = True
     web_search_max_results: int = 3
 
+    llm_provider: str = "ollama"
+    llm_api_key: str = ""
+    llm_api_base_url: str = ""
     ollama_base_url: str = "http://localhost:11434"
     llm_model: str = "qwen2.5:3b"
     llm_timeout_seconds: int = 60

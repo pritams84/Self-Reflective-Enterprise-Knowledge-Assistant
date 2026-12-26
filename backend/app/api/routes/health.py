@@ -34,9 +34,23 @@ def health_check(request: Request) -> JSONResponse:
         pass
 
     try:
-        resp = httpx.get(f"{settings.ollama_base_url}/api/tags", timeout=3.0)
-        if resp.status_code == 200:
-            status["llm_provider"] = "healthy"
+        provider = settings.llm_provider.lower().strip()
+        if provider in ("groq", "openrouter"):
+            from app.rag.ollama_client import get_openai_compat_base_url
+
+            base_url = get_openai_compat_base_url()
+            if settings.llm_api_key and base_url:
+                resp = httpx.get(
+                    f"{base_url}/models",
+                    headers={"Authorization": f"Bearer {settings.llm_api_key}"},
+                    timeout=3.0,
+                )
+                if resp.status_code == 200:
+                    status["llm_provider"] = "healthy"
+        else:
+            resp = httpx.get(f"{settings.ollama_base_url}/api/tags", timeout=3.0)
+            if resp.status_code == 200:
+                status["llm_provider"] = "healthy"
     except Exception:
         pass
 

@@ -19,6 +19,10 @@ hf_cache/
 postgres_data/
 qdrant_data/
 
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
 # IDE & OS
 .vscode/
 .idea/

@@ -28,10 +28,9 @@ def build_rag_graph(db: Session, include_sources: bool = True):
     graph.add_edge("rewrite_query", "retrieve_documents")
     graph.add_conditional_edges("web_search", route_after_web_search)
 
-    graph.add_edge("generate_answer", "grade_faithfulness")
-    graph.add_edge("grade_faithfulness", "grade_answer")
-    graph.add_conditional_edges("grade_answer", route_after_verification)
-    graph.add_edge("regenerate_answer", "grade_faithfulness")
+    graph.add_edge("generate_answer", "verify_answer")
+    graph.add_conditional_edges("verify_answer", route_after_verification)
+    graph.add_edge("regenerate_answer", "verify_answer")
 
     graph.add_edge("final_response", END)
     graph.add_edge("abstain", END)

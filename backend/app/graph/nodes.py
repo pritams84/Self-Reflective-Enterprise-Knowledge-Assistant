@@ -12,7 +12,7 @@ from app.rag.answer_generator import (
     regenerate_grounded_answer,
 )
 from app.rag.answer_grader import grade_answer_relevance
-from app.rag.faithfulness_grader import grade_faithfulness
+from app.rag.faithfulness_grader import grade_faithfulness, verify_answer_combined
 from app.rag.query_analyzer import analyze_query
 from app.rag.query_rewriter import rewrite_query
 from app.rag.relevance_grader import grade_relevance_batch
@@ -106,6 +106,14 @@ def make_nodes(db: Session, include_sources: bool = True) -> Dict[str, Any]:
         res = grade_answer_relevance(state["query"], state["generated_answer"])
         return {"answer_relevance": res}
 
+    def verify_answer_node(state: RAGState) -> Dict[str, Any]:
+        faith, rel = verify_answer_combined(
+            state["query"],
+            state["generated_answer"],
+            state["relevant_documents"],
+        )
+        return {"faithfulness_result": faith, "answer_relevance": rel}
+
     def regenerate_answer_node(state: RAGState) -> Dict[str, Any]:
         answer = regenerate_grounded_answer(
             state["query"],
@@ -142,6 +150,7 @@ def make_nodes(db: Session, include_sources: bool = True) -> Dict[str, Any]:
         "generate_answer": generate_answer_node,
         "grade_faithfulness": grade_faithfulness_node,
         "grade_answer": grade_answer_node,
+        "verify_answer": verify_answer_node,
         "regenerate_answer": regenerate_answer_node,
         "final_response": final_response_node,
         "abstain": abstain_node,
