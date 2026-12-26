@@ -176,3 +176,27 @@ def test_crag_web_search_fallback_after_retries():
     assert data["execution"]["retrieval_method"] == "hybrid+web"
     assert data["execution"]["retrieval_retries"] == 2
     assert data["sources"][0]["document_id"] == "web_search"
+
+
+def test_query_analyzer_heuristic():
+    from app.rag.query_analyzer import analyze_query as real_analyze_query
+
+    assert real_analyze_query("Hi!") is False
+    assert real_analyze_query("Thanks") is False
+    assert real_analyze_query("What is the annual leave policy?") is True
+
+
+def test_relevance_grader_rerank_score_gate():
+    from app.rag.relevance_grader import grade_relevance_batch
+
+    high_chunks = [{"content": "leave policy", "rerank_score": 1.8}]
+    low_chunks = [{"content": "unrelated", "rerank_score": -4.2}]
+
+    with patch("app.rag.relevance_grader.call_ollama_chat", side_effect=AssertionError("must not call LLM")):
+        rel, q_high = grade_relevance_batch("leave?", high_chunks)
+        assert q_high == "RELEVANT"
+        assert len(rel) == 1
+
+        rel_low, q_low = grade_relevance_batch("leave?", low_chunks)
+        assert q_low == "IRRELEVANT"
+        assert rel_low == []

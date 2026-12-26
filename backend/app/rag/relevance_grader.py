@@ -13,9 +13,19 @@ def grade_relevance_batch(
     query: str,
     chunks: List[Dict[str, Any]],
 ) -> Tuple[List[Dict[str, Any]], str]:
-    """Batch-grade top-K chunks in a single LLM call; returns (relevant_chunks, quality)."""
+    """Use reranker scores as a fast gate; call LLM only for borderline chunks."""
     if not chunks:
         return [], "IRRELEVANT"
+
+    scores = [c.get("rerank_score") for c in chunks]
+    if all(s is not None for s in scores):
+        max_score = max(scores)  # type: ignore[type-var]
+        if max_score >= 1.0:
+            relevant = [c for c in chunks if (c.get("rerank_score") or 0.0) >= 0.0] or chunks[:2]
+            quality = "RELEVANT" if len(relevant) == len(chunks) else "PARTIAL"
+            return relevant, quality
+        if max_score <= -3.0:
+            return [], "IRRELEVANT"
 
     numbered = "\n\n".join(
         f"[{i}] {c['content'][:500]}" for i, c in enumerate(chunks)
@@ -30,7 +40,7 @@ def grade_relevance_batch(
     raw = call_ollama_chat(system_prompt, user_prompt, json_mode=True)
     parsed = parse_json_safe(raw)
     if parsed is None:
-        return [], "IRRELEVANT"  # Conservative fallback
+        return [], "IRRELEVANT"
 
     try:
         out = BatchRelevanceOutput.model_validate(parsed)
