@@ -1,0 +1,13 @@
+IT SECURITY STANDARD OPERATING PROCEDURE (SOP)
+
+Section 1: Password & Authentication Standards
+All enterprise accounts must use Multi-Factor Authentication (MFA) via hardware key or authenticator app. Minimum password length is 14 characters, rotated only upon suspected compromise.
+
+Section 2: Device Encryption & VPN
+All company laptops must enable full-disk encryption (BitLocker on Windows, FileVault on macOS). Accessing internal staging or production databases from public Wi-Fi without the corporate WireGuard VPN is strictly prohibited.
+
+Section 3: Incident Reporting
+Suspected phishing emails or credential leaks must be reported to security@acme-enterprise.internal within 1 hour of discovery. Do not forward suspicious attachments; attach the raw .eml file in the Security Portal.
+
+Section 4: Data Classification
+Internal documents are classified as Public, Internal-Org, or Restricted-Private. Restricted-Private documents must never be uploaded to unapproved external AI tools.

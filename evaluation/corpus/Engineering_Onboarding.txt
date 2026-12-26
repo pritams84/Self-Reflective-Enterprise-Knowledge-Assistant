@@ -1,0 +1,13 @@
+ENGINEERING ONBOARDING & ARCHITECTURE GUIDE
+
+Section 1: Local Development Setup
+Backend services use Python 3.12, FastAPI, PostgreSQL 16 (port 5433 in Docker), and Qdrant (port 6333). Local LLM inference runs on Ollama using qwen2.5:3b with BAAI/bge-base-en-v1.5 embeddings.
+
+Section 2: Git & Code Review Workflow
+All changes follow GitHub Flow: create a feature branch from main, run pytest locally, and pass /check review before merging to main.
+
+Section 3: On-Call & Escalation
+Primary on-call rotations run weekly starting Monday at 09:00 UTC. Severity-1 production outages must be acknowledged within 15 minutes in the #incidents channel.
+
+Section 4: Deployment & CI Gates
+Release candidates must pass unit, API, and RBAC security tests, achieving Faithfulness >= 0.90, Abstention Accuracy >= 0.95, and zero unauthorized data leaks.
