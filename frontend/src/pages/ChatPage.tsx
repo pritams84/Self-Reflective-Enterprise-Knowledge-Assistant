@@ -4,12 +4,9 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type ReactNode,
 } from "react";
 import { useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import {
   AlertTriangle,
   ArrowDown,
@@ -34,6 +31,7 @@ import { listDocuments } from "../api/documents";
 import { getQueryDetails, getQueryEvaluation, submitQuery } from "../api/query";
 import { ApiClientError } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { AnswerMarkdown } from "../components/AnswerMarkdown";
 import { CitationCard } from "../components/CitationCard";
 import { RecentChatsPanel } from "../components/RecentChatsPanel";
 import { VerificationBadge } from "../components/VerificationBadge";
@@ -96,43 +94,6 @@ function TelemetryPill({ result }: { result: QueryResultData }) {
   );
 }
 
-function renderWithInlineCitations(
-  children: ReactNode,
-  maxSources: number,
-  onCitationClick: (idx: number) => void
-): ReactNode {
-  if (typeof children === "string") {
-    const parts = children.split(/(\[\d+\])/g);
-    if (parts.length === 1) return children;
-    return parts.map((part, i) => {
-      const m = part.match(/^\[(\d+)\]$/);
-      if (m) {
-        const idx = Number(m[1]);
-        if (idx >= 1 && idx <= maxSources) {
-          return (
-            <button
-              key={i}
-              type="button"
-              onClick={() => onCitationClick(idx)}
-              aria-label={`Jump to source ${idx}`}
-              className="mx-0.5 inline-flex items-center rounded-md bg-accent/10 px-1.5 py-0.5 align-baseline font-mono text-xs font-semibold text-accent hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 tabular-nums"
-            >
-              [{idx}]
-            </button>
-          );
-        }
-      }
-      return part;
-    });
-  }
-  if (Array.isArray(children)) {
-    return children.map((child, i) => (
-      <span key={i}>{renderWithInlineCitations(child, maxSources, onCitationClick)}</span>
-    ));
-  }
-  return children;
-}
-
 export function ChatPage() {
   const { user } = useAuth();
   const location = useLocation();
@@ -184,6 +145,17 @@ export function ChatPage() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, error]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setScopeOpen(false);
+        setHistoryOpenMobile(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (!scopeOpen) return;
@@ -315,9 +287,9 @@ export function ChatPage() {
   };
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="relative flex h-full overflow-hidden">
       {/* Main Chat Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         {/* Compact chat utility bar */}
         <div className="flex items-center justify-between gap-2 px-4 pt-3 sm:px-6">
           <div className="flex items-center gap-2">
@@ -337,7 +309,7 @@ export function ChatPage() {
               type="button"
               onClick={() => setHistoryOpenMobile(true)}
               aria-label="Open recent chats"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-borderSubtle bg-surface px-2.5 py-1 text-xs font-medium text-textSecondary shadow-sm hover:text-textPrimary lg:hidden"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-borderSubtle bg-surface px-2.5 py-1 text-xs font-medium text-textSecondary shadow-sm hover:text-textPrimary xl:hidden"
             >
               <Clock className="h-3.5 w-3.5" />
               Recent
@@ -346,7 +318,7 @@ export function ChatPage() {
               type="button"
               onClick={() => setHistoryOpenDesktop((o) => !o)}
               aria-label={historyOpenDesktop ? "Hide recent chats" : "Show recent chats"}
-              className="hidden items-center gap-1.5 rounded-lg border border-borderSubtle bg-surface px-2.5 py-1 text-xs font-medium text-textSecondary shadow-sm hover:text-textPrimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 lg:inline-flex"
+              className="hidden items-center gap-1.5 rounded-lg border border-borderSubtle bg-surface px-2.5 py-1 text-xs font-medium text-textSecondary shadow-sm hover:text-textPrimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 xl:inline-flex"
             >
               {historyOpenDesktop ? (
                 <PanelRightClose className="h-3.5 w-3.5" />
@@ -399,7 +371,7 @@ export function ChatPage() {
                       key={prompt}
                       type="button"
                       onClick={() => sendQuery(prompt)}
-                      className="rounded-2xl border border-borderSubtle bg-surface p-4 text-left shadow-sm transition-[background-color,border-color,box-shadow,transform] motion-safe:hover:-translate-y-0.5 hover:border-accent hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                      className="rounded-2xl border border-borderSubtle bg-surface/85 p-4 text-left shadow-sm backdrop-blur-md transition-[background-color,border-color,box-shadow,transform] motion-safe:hover:-translate-y-0.5 hover:border-accent hover:bg-surface hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
                         <Icon className="h-3.5 w-3.5" />
@@ -413,7 +385,7 @@ export function ChatPage() {
                 </div>
               </div>
             ) : (
-              messages.map((msg) =>
+              messages.map((msg, msgIdx) =>
                 msg.role === "user" ? (
                   <div key={msg.id} className="flex justify-end">
                     <div className="inline-flex max-w-[85%] items-center gap-2.5 rounded-2xl border border-accent/20 bg-accent/10 px-4 py-2.5 text-sm text-textPrimary shadow-sm">
@@ -428,7 +400,7 @@ export function ChatPage() {
                   </div>
                 ) : (
                   <div key={msg.id} className="space-y-3.5">
-                    <article className="space-y-4 rounded-2xl border border-borderSubtle bg-surface p-5 shadow-card sm:p-6">
+                    <article className="space-y-4 rounded-2xl border border-borderSubtle bg-surface/90 p-5 shadow-card backdrop-blur-md sm:p-6">
                       {msg.result && (
                         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-borderSubtle pb-3">
                           <div className="flex flex-wrap items-center gap-2">
@@ -495,7 +467,7 @@ export function ChatPage() {
 
                       {msg.result?.rewritten_query &&
                         msg.result.rewritten_query !==
-                          messages.find((m) => m.id === `u-${msg.id}`)?.text && (
+                          (msgIdx > 0 ? messages[msgIdx - 1]?.text : undefined) && (
                           <div className="flex items-start gap-2 rounded-xl border border-borderSubtle bg-muted/40 px-3 py-2 text-xs text-textSecondary">
                             <ArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
                             <span>
@@ -513,33 +485,11 @@ export function ChatPage() {
                           <p>{msg.text}</p>
                         </div>
                       ) : (
-                        <div className="space-y-2.5 text-sm leading-relaxed text-textPrimary [&_a]:text-accent [&_a]:underline [&_code]:rounded [&_code]:bg-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_h1]:text-base [&_h1]:font-semibold [&_h2]:text-sm [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:border [&_pre]:border-borderSubtle [&_pre]:bg-muted [&_pre]:p-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-borderSubtle [&_td]:px-2.5 [&_td]:py-1.5 [&_td]:text-xs [&_th]:border [&_th]:border-borderSubtle [&_th]:bg-muted/60 [&_th]:px-2.5 [&_th]:py-1.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-5">
-                          <ReactMarkdown
-                            remarkPlugins={[remarkGfm]}
-                            components={{
-                              p: ({ children }) => (
-                                <p>
-                                  {renderWithInlineCitations(
-                                    children,
-                                    msg.result?.sources.length || 0,
-                                    (idx) => handleCitationClick(msg.id, idx)
-                                  )}
-                                </p>
-                              ),
-                              li: ({ children }) => (
-                                <li>
-                                  {renderWithInlineCitations(
-                                    children,
-                                    msg.result?.sources.length || 0,
-                                    (idx) => handleCitationClick(msg.id, idx)
-                                  )}
-                                </li>
-                              ),
-                            }}
-                          >
-                            {msg.text}
-                          </ReactMarkdown>
-                        </div>
+                        <AnswerMarkdown
+                          text={msg.text}
+                          maxSources={msg.result?.sources.length || 0}
+                          onCitationClick={(idx) => handleCitationClick(msg.id, idx)}
+                        />
                       )}
 
                       {msg.result && (
@@ -643,22 +593,23 @@ export function ChatPage() {
 
             <div ref={endRef} />
           </div>
-
-          {showScrollDown && (
-            <button
-              type="button"
-              onClick={() => endRef.current?.scrollIntoView({ behavior: "smooth" })}
-              aria-label="Scroll to bottom"
-              className="sticky bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full border border-borderSubtle bg-surface/95 px-3 py-1.5 text-xs font-medium text-textPrimary shadow-float backdrop-blur-sm hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
-              <ArrowDown className="h-3.5 w-3.5" />
-              Latest
-            </button>
-          )}
         </div>
 
         {/* Floating integrated composer card */}
-        <div className="px-4 pb-4 pt-2 sm:px-6">
+        <div className="relative px-4 pb-4 pt-2 sm:px-6">
+          {showScrollDown && (
+            <div className="pointer-events-none absolute -top-9 inset-x-0 flex justify-center">
+              <button
+                type="button"
+                onClick={() => endRef.current?.scrollIntoView({ behavior: "smooth" })}
+                aria-label="Scroll to bottom"
+                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-borderSubtle bg-surface/95 px-3 py-1.5 text-xs font-medium text-textPrimary shadow-float backdrop-blur-sm hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              >
+                <ArrowDown className="h-3.5 w-3.5" />
+                Latest
+              </button>
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="mx-auto max-w-[820px]">
             <ChatInput
               variant="default"
@@ -779,11 +730,11 @@ export function ChatPage() {
         </div>
       </div>
 
-      {/* Desktop Recent Chats Rail */}
+      {/* Floating Desktop Recent Chats Rail */}
       {historyOpenDesktop && (
         <aside
           aria-label="Recent chats panel"
-          className="hidden h-full w-[264px] shrink-0 border-l border-borderSubtle lg:block"
+          className="relative z-10 m-3 ml-0 hidden w-[268px] shrink-0 overflow-hidden rounded-2xl border border-borderSubtle shadow-float xl:block"
         >
           <RecentChatsPanel
             activeQueryId={activeHistoryId}
@@ -793,10 +744,10 @@ export function ChatPage() {
         </aside>
       )}
 
-      {/* Mobile Recent Chats Drawer */}
+      {/* Mobile / Tablet Recent Chats Drawer */}
       {historyOpenMobile && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/40 lg:hidden"
+          className="fixed inset-0 z-50 flex justify-end bg-black/40 xl:hidden"
           onClick={() => setHistoryOpenMobile(false)}
         >
           <div

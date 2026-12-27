@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Lock, Moon, ShieldCheck, Sparkles, Sun } from "lucide-react";
+import { useTheme } from "../context/ThemeContext";
 
 interface AuthLayoutProps {
   title: string;
@@ -8,32 +9,14 @@ interface AuthLayoutProps {
 }
 
 export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
-  const [dark, setDark] = useState(() => {
-    try {
-      const saved = localStorage.getItem("theme");
-      if (saved === "dark") return true;
-      if (saved === "light") return false;
-    } catch {
-      // ignore storage errors
-    }
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-  });
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    try {
-      localStorage.setItem("theme", dark ? "dark" : "light");
-    } catch {
-      // ignore
-    }
-  }, [dark]);
+  const { dark, toggleTheme } = useTheme();
 
   return (
     <div className="relative grid min-h-screen bg-primary text-textPrimary lg:grid-cols-2">
       {/* Top-right theme toggle */}
       <button
         type="button"
-        onClick={() => setDark((d) => !d)}
+        onClick={toggleTheme}
         aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
         className="fixed right-5 top-5 z-20 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-borderSubtle bg-surface/90 text-textSecondary shadow-sm backdrop-blur-sm hover:text-textPrimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
@@ -44,14 +27,9 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
       <div className="relative hidden overflow-hidden border-r border-borderSubtle bg-surface p-6 lg:flex lg:flex-col">
         <div className="relative flex-1 overflow-hidden rounded-2xl border border-borderSubtle bg-muted/40 shadow-float">
           <img
-            src="/images/auth-hero-light.jpg"
+            src={dark ? "/images/auth-hero-dark.jpg" : "/images/auth-hero-light.jpg"}
             alt="Layered translucent glass sheets representing structured knowledge"
-            className="h-full w-full object-cover dark:hidden"
-          />
-          <img
-            src="/images/auth-hero-dark.jpg"
-            alt="Layered smoked glass sheets representing structured knowledge"
-            className="hidden h-full w-full object-cover dark:block"
+            className="h-full w-full object-cover"
           />
 
           {/* Top brand badge */}
@@ -59,7 +37,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             <img
               src="/images/brand-mark.jpg"
               alt="Enterprise Knowledge Assistant logo"
-              className="h-6 w-6 rounded-md border border-borderSubtle bg-white object-cover"
+              className="h-6 w-6 rounded-md border border-borderSubtle bg-surface object-cover"
             />
             <span className="text-xs font-semibold tracking-tight text-textPrimary">
               Enterprise Knowledge Assistant
@@ -99,7 +77,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             <img
               src="/images/brand-mark.jpg"
               alt="Enterprise Knowledge Assistant logo"
-              className="h-8 w-8 rounded-lg border border-borderSubtle bg-white object-cover"
+              className="h-8 w-8 rounded-lg border border-borderSubtle bg-surface object-cover"
             />
             <span className="text-sm font-semibold">Knowledge Assistant</span>
           </div>

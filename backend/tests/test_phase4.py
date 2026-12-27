@@ -113,19 +113,19 @@ def test_bounded_regeneration_abstains_after_max_retries():
         patch("app.graph.nodes.grade_relevance_batch", side_effect=lambda q, chunks: (chunks, "RELEVANT")),
         patch("app.graph.nodes.generate_grounded_answer", return_value="Unsupported claim."),
         patch("app.graph.nodes.regenerate_grounded_answer", return_value="Still unsupported."),
-        patch("app.graph.nodes.grade_faithfulness", return_value="FAILED"),
-        patch("app.graph.nodes.grade_answer_relevance", return_value="RELEVANT"),
+        patch("app.graph.nodes.verify_answer_combined", return_value=("FAILED", "RELEVANT")),
     ):
         resp = client.post(
             "/api/v1/query",
             headers={"Authorization": f"Bearer {token}"},
-            json={"query": "leave?", "document_ids": [doc_id]},
+            json={"query": "leave?", "document_ids": [doc_id], "allow_web_search": False},
         )
 
+    from app.core.config import settings
     assert resp.status_code == 200
     data = resp.json()["data"]
     assert data["status"] == "ABSTAINED"
-    assert data["execution"]["regeneration_count"] == 2
+    assert data["execution"]["regeneration_count"] == settings.max_regeneration_retries
     assert data["sources"] == []
 
 
@@ -161,8 +161,7 @@ def test_crag_web_search_fallback_after_retries():
         patch("app.graph.nodes.rewrite_query", return_value="external fact"),
         patch("app.graph.nodes.search_web_duckduckgo", return_value=web_hits),
         patch("app.graph.nodes.generate_grounded_answer", return_value="External verified fact [1]."),
-        patch("app.graph.nodes.grade_faithfulness", return_value="PASSED"),
-        patch("app.graph.nodes.grade_answer_relevance", return_value="RELEVANT"),
+        patch("app.graph.nodes.verify_answer_combined", return_value=("PASSED", "RELEVANT")),
     ):
         resp = client.post(
             "/api/v1/query",
@@ -170,11 +169,12 @@ def test_crag_web_search_fallback_after_retries():
             json={"query": "external fact?", "document_ids": [doc_id], "allow_web_search": True},
         )
 
+    from app.core.config import settings
     assert resp.status_code == 200
     data = resp.json()["data"]
     assert data["status"] == "COMPLETED"
     assert data["execution"]["retrieval_method"] == "hybrid+web"
-    assert data["execution"]["retrieval_retries"] == 2
+    assert data["execution"]["retrieval_retries"] == settings.max_retrieval_retries
     assert data["sources"][0]["document_id"] == "web_search"
 
 

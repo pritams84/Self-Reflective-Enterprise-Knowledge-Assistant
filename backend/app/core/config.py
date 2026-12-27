@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     max_regeneration_retries: int = 2
     web_search_enabled: bool = True
     web_search_max_results: int = 3
+    tavily_api_key: str = ""
 
     llm_provider: str = "ollama"
     llm_api_key: str = ""

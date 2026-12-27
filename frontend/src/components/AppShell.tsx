@@ -5,6 +5,7 @@ import {
   MessageSquare,
   FileText,
   History,
+  LayoutDashboard,
   LogOut,
   Menu,
   X,
@@ -15,15 +16,18 @@ import {
 } from "lucide-react";
 import { listDocuments } from "../api/documents";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 import { HealthIndicator } from "./HealthIndicator";
 
 const navItems = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/chat", label: "Chat", icon: MessageSquare },
   { to: "/documents", label: "Documents", icon: FileText },
   { to: "/history", label: "History", icon: History },
 ];
 
 const ROUTE_TITLES: Record<string, string> = {
+  "/dashboard": "Dashboard",
   "/chat": "Chat",
   "/documents": "Documents",
   "/history": "History",
@@ -31,6 +35,7 @@ const ROUTE_TITLES: Record<string, string> = {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
+  const { dark, toggleTheme } = useTheme();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
@@ -39,16 +44,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     } catch {
       return false;
     }
-  });
-  const [dark, setDark] = useState(() => {
-    try {
-      const saved = localStorage.getItem("theme");
-      if (saved === "dark") return true;
-      if (saved === "light") return false;
-    } catch {
-      // ignore storage errors
-    }
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
   });
 
   const { data: docCountData } = useQuery({
@@ -59,15 +54,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const totalDocs = docCountData?.pagination.total;
   const pageTitle = ROUTE_TITLES[location.pathname] || "Workspace";
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
-    try {
-      localStorage.setItem("theme", dark ? "dark" : "light");
-    } catch {
-      // ignore
-    }
-  }, [dark]);
 
   useEffect(() => {
     try {
@@ -108,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <img
                 src="/images/brand-mark.jpg"
                 alt="Knowledge Assistant logo"
-                className="h-8 w-8 shrink-0 rounded-xl border border-borderSubtle bg-white object-cover shadow-sm"
+                className="h-8 w-8 shrink-0 rounded-xl border border-borderSubtle bg-surface object-cover shadow-sm"
               />
               <div className={`min-w-0 ${collapsed ? "lg:hidden" : ""}`}>
                 <p className="truncate text-sm font-semibold tracking-tight text-textPrimary">
@@ -190,12 +176,23 @@ export function AppShell({ children }: { children: ReactNode }) {
               <LogOut className="h-4 w-4" />
             </button>
           </div>
+          {collapsed && (
+            <button
+              type="button"
+              onClick={logout}
+              aria-label="Sign out"
+              title="Sign out"
+              className="hidden w-full items-center justify-center rounded-lg p-2 text-textSecondary hover:bg-muted hover:text-statusError focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 lg:flex"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </aside>
 
       {/* Main stage */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden lg:rounded-2xl lg:border lg:border-borderSubtle lg:bg-surface/60 lg:shadow-float">
-        <header className="flex h-13 shrink-0 items-center justify-between border-b border-borderSubtle bg-surface/90 px-4 py-2.5 backdrop-blur-sm">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-borderSubtle bg-surface/90 px-4 backdrop-blur-sm">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -230,7 +227,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <HealthIndicator />
             <button
               type="button"
-              onClick={() => setDark((d) => !d)}
+              onClick={toggleTheme}
               aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
               className="rounded-lg p-2 text-textSecondary hover:bg-muted hover:text-textPrimary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
@@ -239,7 +236,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto bg-primary/50">{children}</main>
+        <div className="relative flex-1 overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          >
+            <img
+              src={dark ? "/images/chat-bg-dark.jpg" : "/images/chat-bg-light.jpg"}
+              alt=""
+              className="h-full w-full object-cover object-center opacity-75"
+            />
+            <div className="absolute inset-0 bg-primary/30" />
+          </div>
+          <main className="relative z-10 h-full overflow-y-auto">{children}</main>
+        </div>
       </div>
     </div>
   );

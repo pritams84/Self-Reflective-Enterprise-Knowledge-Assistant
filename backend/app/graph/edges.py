@@ -32,4 +32,6 @@ def route_after_verification(state: RAGState) -> str:
         return "final_response"
     if state["regeneration_count"] < settings.max_regeneration_retries:
         return "regenerate_answer"
+    if state.get("allow_web_search", False) and not state.get("used_web_search", False):
+        return "web_search"
     return "abstain"

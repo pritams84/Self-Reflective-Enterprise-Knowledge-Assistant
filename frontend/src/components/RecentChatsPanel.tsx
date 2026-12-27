@@ -95,7 +95,7 @@ export function RecentChatsPanel({
   };
 
   return (
-    <div className="flex h-full flex-col bg-surface/80 p-3 backdrop-blur-sm">
+    <div className="flex h-full flex-col bg-surface/85 p-3.5 backdrop-blur-md">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-textPrimary">
           <Clock className="h-3.5 w-3.5 text-textSecondary" />

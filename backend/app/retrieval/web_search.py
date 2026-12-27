@@ -12,6 +12,48 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 
+def _search_tavily(query: str, max_results: int) -> List[Dict[str, Any]]:
+    """Primary RAG-optimized web search via Tavily REST API when TAVILY_API_KEY is set."""
+    api_key = (settings.tavily_api_key or "").strip()
+    if not api_key:
+        return []
+    hits: List[Dict[str, Any]] = []
+    try:
+        resp = httpx.post(
+            "https://api.tavily.com/search",
+            json={
+                "api_key": api_key,
+                "query": query,
+                "max_results": max_results,
+                "search_depth": "basic",
+                "include_answer": True,
+            },
+            timeout=10.0,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        for item in (data.get("results") or [])[:max_results]:
+            content = (item.get("content") or "").strip()
+            url = item.get("url") or "web"
+            title = (item.get("title") or "Web Result")[:255]
+            if not content:
+                continue
+            hits.append(
+                {
+                    "chunk_id": str(uuid.uuid4()),
+                    "document_id": "web_search",
+                    "filename": url,
+                    "page_number": None,
+                    "section": title,
+                    "content": content,
+                    "score": float(item.get("score") or 1.0),
+                }
+            )
+    except Exception as exc:
+        logger.warning("Tavily web search failed (%s); falling back", exc)
+    return hits
+
+
 def _fallback_httpx_duckduckgo(query: str, max_results: int) -> List[Dict[str, Any]]:
     """Lightweight httpx fallback if DDGS/primp fails."""
     hits: List[Dict[str, Any]] = []
@@ -106,7 +148,11 @@ def search_web_duckduckgo(
     if not query.strip():
         return []
 
-    hits: List[Dict[str, Any]] = []
+    hits = _search_tavily(query, max_results)
+    if hits:
+        return hits
+
+    hits = []
     try:
         with DDGS() as ddgs:
             results = ddgs.text(query, max_results=max_results)

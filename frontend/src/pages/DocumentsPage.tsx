@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { deleteDocument, getDocumentStatus, listDocuments, uploadDocument } from "../api/documents";
 import { ApiClientError } from "../api/client";
+import { ConfirmModal } from "../components/ConfirmModal";
 import { PermissionModal } from "../components/PermissionModal";
 import { VerificationBadge } from "../components/VerificationBadge";
 import { FileDropzone } from "../components/ui/FileDropzone";
@@ -61,6 +62,7 @@ export function DocumentsPage() {
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
   const [shareDoc, setShareDoc] = useState<DocumentItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DocumentItem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<{ message: string; traceId?: string } | null>(null);
 
@@ -92,12 +94,14 @@ export function DocumentsPage() {
     mutationFn: (id: string) => deleteDocument(id),
     onSuccess: () => {
       setError(null);
+      setDeleteTarget(null);
       setNotice("Document removed from PostgreSQL and Qdrant.");
       qc.invalidateQueries({ queryKey: ["documents"] });
       qc.invalidateQueries({ queryKey: ["documents-count"] });
     },
     onError: (err) => {
       setNotice(null);
+      setDeleteTarget(null);
       if (err instanceof ApiClientError) {
         setError({ message: err.message, traceId: err.traceId });
       }
@@ -156,7 +160,7 @@ export function DocumentsPage() {
 
       {/* 3-card KPI summary strip */}
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="flex items-center gap-3 rounded-2xl border border-borderSubtle bg-surface p-4 shadow-card">
+        <div className="flex items-center gap-3 rounded-2xl border border-borderSubtle bg-surface/90 p-4 shadow-card backdrop-blur-md">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
             <FileText className="h-5 w-5" />
           </span>
@@ -165,7 +169,7 @@ export function DocumentsPage() {
             <p className="text-lg font-semibold text-textPrimary tabular-nums">{docs.length}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-borderSubtle bg-surface p-4 shadow-card">
+        <div className="flex items-center gap-3 rounded-2xl border border-borderSubtle bg-surface/90 p-4 shadow-card backdrop-blur-md">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-500/10 text-statusPassed">
             <CheckCircle2 className="h-5 w-5" />
           </span>
@@ -174,7 +178,7 @@ export function DocumentsPage() {
             <p className="text-lg font-semibold text-textPrimary tabular-nums">{completedCount}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3 rounded-2xl border border-borderSubtle bg-surface p-4 shadow-card">
+        <div className="flex items-center gap-3 rounded-2xl border border-borderSubtle bg-surface/90 p-4 shadow-card backdrop-blur-md">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted text-textPrimary">
             <Layers className="h-5 w-5" />
           </span>
@@ -286,7 +290,7 @@ export function DocumentsPage() {
       </div>
 
       {filteredDocs.length === 0 && !isLoading ? (
-        <div className="rounded-2xl border border-borderSubtle bg-surface px-4 py-10 text-center shadow-card">
+        <div className="rounded-2xl border border-borderSubtle bg-surface/90 px-4 py-10 text-center shadow-card backdrop-blur-md">
           <img
             src="/images/empty-docs.jpg"
             alt="Empty document archive tray"
@@ -327,7 +331,7 @@ export function DocumentsPage() {
             : filteredDocs.map((doc) => (
                 <div
                   key={doc.document_id}
-                  className="flex flex-col justify-between rounded-2xl border border-borderSubtle bg-surface p-4 shadow-card transition-[border-color,transform] motion-safe:hover:-translate-y-0.5 hover:border-accent/40"
+                  className="flex flex-col justify-between rounded-2xl border border-borderSubtle bg-surface/90 p-4 shadow-card backdrop-blur-md transition-[border-color,transform] motion-safe:hover:-translate-y-0.5 hover:border-accent/40"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
@@ -365,11 +369,7 @@ export function DocumentsPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`Delete "${doc.filename}"?`)) {
-                            deleteMutation.mutate(doc.document_id);
-                          }
-                        }}
+                        onClick={() => setDeleteTarget(doc)}
                         aria-label={`Delete ${doc.filename}`}
                         className="rounded-md p-1.5 text-textSecondary hover:bg-red-500/10 hover:text-statusError focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                       >
@@ -381,7 +381,7 @@ export function DocumentsPage() {
               ))}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-borderSubtle bg-surface shadow-card">
+        <div className="overflow-x-auto rounded-2xl border border-borderSubtle bg-surface/90 shadow-card backdrop-blur-md">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-borderSubtle bg-muted/50 text-textSecondary">
               <tr>
@@ -443,11 +443,7 @@ export function DocumentsPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            if (window.confirm(`Delete "${doc.filename}"?`)) {
-                              deleteMutation.mutate(doc.document_id);
-                            }
-                          }}
+                          onClick={() => setDeleteTarget(doc)}
                           aria-label={`Delete ${doc.filename}`}
                           className="rounded-md p-1.5 text-textSecondary hover:bg-red-500/10 hover:text-statusError focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                         >
@@ -464,6 +460,15 @@ export function DocumentsPage() {
       )}
 
       {shareDoc && <PermissionModal doc={shareDoc} onClose={() => setShareDoc(null)} />}
+      {deleteTarget && (
+        <ConfirmModal
+          title="Delete document"
+          description={`Remove "${deleteTarget.filename}" from PostgreSQL and Qdrant? This action cannot be undone.`}
+          loading={deleteMutation.isPending}
+          onConfirm={() => deleteMutation.mutate(deleteTarget.document_id)}
+          onCancel={() => setDeleteTarget(null)}
+        />
+      )}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, X } from "lucide-react";
 import { grantPermission, listPermissions, revokePermission } from "../api/documents";
@@ -15,6 +15,14 @@ export function PermissionModal({ doc, onClose }: PermissionModalProps) {
   const [userId, setUserId] = useState("");
   const [permission, setPermission] = useState<PermissionLevel>("READ");
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
 
   const { data: grants = [], isLoading, error } = useQuery({
     queryKey: ["doc-permissions", doc.document_id],

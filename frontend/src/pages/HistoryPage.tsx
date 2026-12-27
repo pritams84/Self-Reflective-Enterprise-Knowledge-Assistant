@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, RotateCcw, Search, X } from "lucide-react";
 import { getQueryDetails, getQueryEvaluation, listHistory } from "../api/query";
+import { AnswerMarkdown } from "../components/AnswerMarkdown";
 import { CitationCard } from "../components/CitationCard";
 import { VerificationBadge } from "../components/VerificationBadge";
 
@@ -12,6 +13,16 @@ export function HistoryPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedId(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedId]);
 
   const { data, isLoading } = useQuery({
     queryKey: ["history", page, statusFilter],
@@ -23,7 +34,11 @@ export function HistoryPage() {
       }),
   });
 
-  const { data: detail } = useQuery({
+  const {
+    data: detail,
+    isError: detailError,
+    refetch: refetchDetail,
+  } = useQuery({
     queryKey: ["query-detail", selectedId],
     queryFn: () => getQueryDetails(selectedId!),
     enabled: Boolean(selectedId),
@@ -85,7 +100,7 @@ export function HistoryPage() {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-borderSubtle bg-surface">
+      <div className="overflow-x-auto rounded-2xl border border-borderSubtle bg-surface/90 shadow-card backdrop-blur-md">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-borderSubtle bg-muted/50 text-textSecondary">
             <tr>
@@ -191,7 +206,18 @@ export function HistoryPage() {
               </button>
             </div>
 
-            {!detail ? (
+            {detailError ? (
+              <div className="rounded-xl border border-statusError/30 bg-red-500/10 p-4 text-xs text-statusError">
+                <p>Could not load query details.</p>
+                <button
+                  type="button"
+                  onClick={() => refetchDetail()}
+                  className="mt-2 font-medium underline"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : !detail ? (
               <div className="space-y-3">
                 <div className="h-4 w-3/4 rounded bg-muted motion-safe:animate-pulse" />
                 <div className="h-20 w-full rounded bg-muted motion-safe:animate-pulse" />
@@ -214,10 +240,18 @@ export function HistoryPage() {
                 )}
 
                 <div>
-                  <p className="text-xs font-medium text-textSecondary">Answer</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-textPrimary">
-                    {detail.answer}
-                  </p>
+                  <p className="mb-1 text-xs font-medium text-textSecondary">Answer</p>
+                  <AnswerMarkdown
+                    text={detail.answer}
+                    maxSources={detail.sources?.length || 0}
+                    onCitationClick={(idx) => {
+                      setHighlightedIndex(idx);
+                      document
+                        .getElementById(`history-citation-${idx}`)
+                        ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                      setTimeout(() => setHighlightedIndex(null), 2000);
+                    }}
+                  />
                 </div>
 
                 {evaluation && (
@@ -249,7 +283,13 @@ export function HistoryPage() {
                       Sources ({detail.sources.length})
                     </p>
                     {detail.sources.map((src, idx) => (
-                      <CitationCard key={src.chunk_id} source={src} index={idx + 1} />
+                      <CitationCard
+                        key={src.chunk_id}
+                        source={src}
+                        index={idx + 1}
+                        idPrefix="history-citation"
+                        highlighted={highlightedIndex === idx + 1}
+                      />
                     ))}
                   </div>
                 )}
